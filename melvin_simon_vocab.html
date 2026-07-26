@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Melvin & Simon – Vocabulary Quiz</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink:    #1a1a2e;
+    --paper:  #f7f4ef;
+    --accent: #c0392b;
+    --gold:   #d4a843;
+    --muted:  #7a7a8c;
+    --card:   #ffffff;
+    --border: #e0dcd4;
+    --correct-bg: #eafaf1;
+    --correct:    #1e8449;
+    --wrong-bg:   #fdf0f0;
+    --wrong:      #c0392b;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+
+  .quiz-shell {
+    width: 100%;
+    max-width: 640px;
+  }
+
+  /* ── SCREEN ── */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── PROGRESS BAR ── */
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .progress-track {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width .4s ease;
+  }
+  .progress-label {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px 32px;
+    box-shadow: 0 2px 16px rgba(0,0,0,.06);
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(26px, 5vw, 34px);
+    line-height: 1.15;
+    margin-bottom: 12px;
+    color: var(--ink);
+  }
+
+  .subtitle {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+
+  /* ── START SCREEN ── */
+  .text-block {
+    background: #f0ede8;
+    border-left: 3px solid var(--gold);
+    border-radius: 8px;
+    padding: 18px 20px;
+    font-size: 14px;
+    line-height: 1.75;
+    color: #3a3a4a;
+    margin-bottom: 28px;
+  }
+
+  /* ── QUESTION ── */
+  .question-text {
+    font-size: 17px;
+    line-height: 1.65;
+    margin-bottom: 24px;
+    color: var(--ink);
+  }
+
+  .blank {
+    display: inline-block;
+    border-bottom: 2px solid var(--ink);
+    min-width: 100px;
+    text-align: center;
+    font-weight: 600;
+    color: var(--accent);
+    padding: 0 4px;
+  }
+
+  /* ── TYPE ANSWER ── */
+  .answer-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .answer-input {
+    flex: 1;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 16px;
+    font-family: 'Inter', sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    transition: border-color .2s;
+    outline: none;
+  }
+  .answer-input:focus { border-color: var(--accent); }
+  .answer-input.correct { border-color: var(--correct); background: var(--correct-bg); }
+  .answer-input.wrong   { border-color: var(--wrong);   background: var(--wrong-bg); }
+
+  /* ── CHOICES ── */
+  .choices { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+  .choice-btn {
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 18px;
+    font-size: 15px;
+    font-family: 'Inter', sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color .15s, background .15s;
+  }
+  .choice-btn:hover:not(:disabled) { border-color: var(--accent); background: #fdf8f5; }
+  .choice-btn.correct { border-color: var(--correct); background: var(--correct-bg); color: var(--correct); font-weight: 600; }
+  .choice-btn.wrong   { border-color: var(--wrong);   background: var(--wrong-bg);   color: var(--wrong);   font-weight: 600; }
+  .choice-btn:disabled { cursor: default; }
+
+  /* ── FEEDBACK ── */
+  .feedback {
+    font-size: 14px;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+    display: none;
+    line-height: 1.55;
+  }
+  .feedback.correct { display: block; background: var(--correct-bg); color: var(--correct); }
+  .feedback.wrong   { display: block; background: var(--wrong-bg);   color: var(--wrong); }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-block;
+    padding: 13px 28px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    border: none;
+    transition: opacity .15s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { opacity: .88; }
+  .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--accent); }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* ── RESULT SCREEN ── */
+  .score-ring {
+    width: 120px;
+    height: 120px;
+    margin: 0 auto 20px;
+  }
+  .score-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .score-ring circle { fill: none; stroke-width: 10; }
+  .ring-bg   { stroke: var(--border); }
+  .ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .8s ease; }
+  .score-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    font-family: 'Playfair Display', serif;
+  }
+  .score-wrap { position: relative; width: 120px; margin: 0 auto 20px; }
+  .score-num  { font-size: 32px; font-weight: 700; color: var(--ink); line-height: 1; }
+  .score-den  { font-size: 14px; color: var(--muted); }
+
+  .verdict {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .verdict-sub { font-size: 14px; color: var(--muted); text-align: center; margin-bottom: 28px; }
+
+  .review { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+  .review-item {
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .review-item.correct { background: var(--correct-bg); border-left: 3px solid var(--correct); }
+  .review-item.wrong   { background: var(--wrong-bg);   border-left: 3px solid var(--wrong); }
+  .review-q { color: var(--muted); margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .review-a { font-weight: 600; }
+  .review-correct { color: var(--correct); font-size: 13px; margin-top: 2px; }
+
+  @media (max-width: 480px) {
+    .card { padding: 24px 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="quiz-shell">
+
+  <!-- ══ SCREEN 0 · START ══ -->
+  <div class="screen active" id="screen-start">
+    <div class="card">
+      <div class="section-label">JC Orange · Vocabulary</div>
+      <h1>Melvin & Simon</h1>
+      <p class="subtitle">Read the passage, then test yourself on the key words and phrases.</p>
+      <div class="text-block">
+        Melvin Udall and Simon Bishop are neighbors. They live across the hall from each other in an expensive apartment building in Manhattan.<br><br>
+        Melvin is about sixty. He's a handsome man, but you quickly forget that once he starts talking. He always looks tense or annoyed. He's a successful writer — he writes romance novels — but there's nothing romantic about the way he treats people. He's rude, impatient, and often cruel.<br><br>
+        Melvin has obsessive-compulsive disorder, or OCD. He locks his door several times, uses a new bar of soap every time he washes his hands, avoids cracks in the sidewalk, and hates when people try to touch him.<br><br>
+        Simon is in his late thirties — slim and handsome, with blond hair, blue eyes, and a soft, open face. He's the complete opposite of Melvin: kind, warm, sensitive, and comfortable with people. He has a small dog named Verdell and loves him like family.<br><br>
+        They both live alone, only a few steps apart. They have nothing in common, and they can't stand each other.
+      </div>
+      <button class="btn btn-primary" onclick="startQuiz()">Start Quiz →</button>
+    </div>
+  </div>
+
+  <!-- ══ SCREEN 1 · QUESTIONS ══ -->
+  <div class="screen" id="screen-quiz">
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-label" id="progress-label">1 / 10</div>
+    </div>
+    <div class="card" id="question-card">
+      <!-- injected by JS -->
+    </div>
+  </div>
+
+  <!-- ══ SCREEN 2 · RESULT ══ -->
+  <div class="screen" id="screen-result">
+    <div class="card">
+      <div class="score-wrap">
+        <svg class="score-ring" viewBox="0 0 120 120">
+          <circle class="ring-bg"   cx="60" cy="60" r="50"/>
+          <circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="50"
+                  stroke-dasharray="314" stroke-dashoffset="314"/>
+        </svg>
+        <div class="score-center">
+          <div class="score-num" id="score-num">0</div>
+          <div class="score-den" id="score-den">/ 10</div>
+        </div>
+      </div>
+      <div class="verdict" id="verdict-text"></div>
+      <div class="verdict-sub" id="verdict-sub"></div>
+      <div class="review" id="review-list"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="restartQuiz()">Try Again</button>
+        <button class="btn btn-outline" onclick="showScreen('screen-start')">Read Again</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const QUESTIONS = [
+  // ── Part 1: Multiple Choice ──
+  {
+    type: "mc",
+    q: "Melvin and Simon are neighbors. They live <span class='blank'>__________</span> from each other.",
+    choices: ["across the hall", "across the street", "next to the door", "on different floors"],
+    answer: 0,
+    hint: "'Across the hall' means directly opposite in the same corridor."
+  },
+  {
+    type: "mc",
+    q: "Melvin writes romance novels and he's very good at it. In other words, he is a <span class='blank'>__________</span> writer.",
+    choices: ["famous", "amateur", "successful", "retired"],
+    answer: 2,
+    hint: "'Successful' means achieving good results in your work or career."
+  },
+  {
+    type: "mc",
+    q: "Melvin is rude to people and often says hurtful things. This means he is sometimes <span class='blank'>__________</span>.",
+    choices: ["sensitive", "cruel", "impatient", "both cruel and impatient"],
+    answer: 3,
+    hint: "The text says he's 'rude, impatient, and often cruel' — all three apply."
+  },
+  {
+    type: "mc",
+    q: "Melvin has OCD. He follows many <span class='blank'>__________</span> every day.",
+    choices: ["strict routines", "social rules", "creative habits", "healthy rituals"],
+    answer: 0,
+    hint: "'Strict routines' are fixed actions done in the same way every time."
+  },
+  {
+    type: "mc",
+    q: "Simon is described as <span class='blank'>__________</span> — the opposite of Melvin's cold personality.",
+    choices: ["tense and rude", "kind, warm, and sensitive", "slim and successful", "handsome but cruel"],
+    answer: 1,
+    hint: "The text contrasts Simon's warmth directly with Melvin's coldness."
+  },
+  // ── Part 2: Fill in the blank (type) ──
+  {
+    type: "fill",
+    q: "Melvin always looks __________ or annoyed. He never seems relaxed.",
+    answer: "tense",
+    hint: "4 letters. It means nervous, stressed, not relaxed."
+  },
+  {
+    type: "fill",
+    q: "Melvin hates when people try to __________ him. He doesn't like physical contact.",
+    answer: "touch",
+    hint: "5 letters. Physical contact with your hand."
+  },
+  {
+    type: "fill",
+    q: "Simon is slim and handsome, with blond hair and blue eyes. He has a soft, __________ face — he looks open and friendly.",
+    answer: "open",
+    hint: "4 letters. Used to describe a face that looks friendly and easy to read."
+  },
+  {
+    type: "fill",
+    q: "Melvin and Simon have nothing in common. They can't __________ each other.",
+    answer: "stand",
+    hint: "5 letters. 'Can't stand' = dislike strongly."
+  },
+  {
+    type: "fill",
+    q: "Simon treats his dog Verdell like __________. The dog is very important to him.",
+    answer: "family",
+    hint: "6 letters. The people closest to you — parents, siblings, etc."
+  }
+];
+
+let current = 0;
+let score = 0;
+let results = [];
+let answered = false;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startQuiz() {
+  current = 0; score = 0; results = []; answered = false;
+  showScreen('screen-quiz');
+  renderQuestion();
+}
+
+function restartQuiz() {
+  startQuiz();
+}
+
+function renderQuestion() {
+  answered = false;
+  const q = QUESTIONS[current];
+  const total = QUESTIONS.length;
+  const pct = (current / total) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = `${current + 1} / ${total}`;
+
+  let html = `<div class="section-label">${q.type === 'mc' ? 'Choose the answer' : 'Fill in the blank'}</div>`;
+  html += `<p class="question-text">${q.q}</p>`;
+
+  if (q.type === 'mc') {
+    html += `<div class="choices">`;
+    q.choices.forEach((c, i) => {
+      html += `<button class="choice-btn" onclick="checkMC(${i})">${c}</button>`;
+    });
+    html += `</div>`;
+  } else {
+    html += `<div class="answer-row">
+      <input class="answer-input" id="fill-input" type="text" placeholder="Type your answer…"
+        onkeydown="if(event.key==='Enter') checkFill()">
+      <button class="btn btn-primary" onclick="checkFill()">Check</button>
+    </div>`;
+  }
+
+  html += `<div class="feedback" id="feedback"></div>`;
+  html += `<div class="btn-row" id="next-row" style="display:none">
+    <button class="btn btn-primary" onclick="nextQuestion()">${current + 1 < total ? 'Next →' : 'See Results'}</button>
+  </div>`;
+
+  document.getElementById('question-card').innerHTML = html;
+  if (q.type === 'fill') {
+    setTimeout(() => document.getElementById('fill-input')?.focus(), 50);
+  }
+}
+
+function checkMC(chosen) {
+  if (answered) return;
+  answered = true;
+  const q = QUESTIONS[current];
+  const btns = document.querySelectorAll('.choice-btn');
+  btns.forEach(b => b.disabled = true);
+
+  const correct = chosen === q.answer;
+  btns[q.answer].classList.add('correct');
+  if (!correct) btns[chosen].classList.add('wrong');
+
+  showFeedback(correct, q.choices[q.answer], q.hint);
+  results.push({ correct, question: stripHTML(q.q), given: q.choices[chosen], right: q.choices[q.answer] });
+  if (correct) score++;
+  document.getElementById('next-row').style.display = 'flex';
+}
+
+function checkFill() {
+  if (answered) return;
+  const q = QUESTIONS[current];
+  const input = document.getElementById('fill-input');
+  const val = input.value.trim().toLowerCase();
+  if (!val) return;
+  answered = true;
+
+  const correct = val === q.answer.toLowerCase();
+  input.classList.add(correct ? 'correct' : 'wrong');
+  input.disabled = true;
+
+  showFeedback(correct, q.answer, q.hint);
+  results.push({ correct, question: stripHTML(q.q), given: val, right: q.answer });
+  if (correct) score++;
+  document.getElementById('next-row').style.display = 'flex';
+}
+
+function showFeedback(correct, rightAnswer, hint) {
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback ' + (correct ? 'correct' : 'wrong');
+  if (correct) {
+    fb.innerHTML = `✓ Correct! ${hint}`;
+  } else {
+    fb.innerHTML = `✗ The right answer is <strong>${rightAnswer}</strong>. ${hint}`;
+  }
+}
+
+function nextQuestion() {
+  current++;
+  if (current < QUESTIONS.length) {
+    renderQuestion();
+  } else {
+    showResults();
+  }
+}
+
+function showResults() {
+  showScreen('screen-result');
+  const total = QUESTIONS.length;
+  document.getElementById('score-num').textContent = score;
+  document.getElementById('score-den').textContent = `/ ${total}`;
+
+  // Ring animation
+  const circ = 2 * Math.PI * 50; // 314
+  const offset = circ - (score / total) * circ;
+  setTimeout(() => {
+    document.getElementById('ring-fill').style.strokeDashoffset = offset;
+  }, 100);
+
+  // Verdict
+  const pct = score / total;
+  let v, vs;
+  if (pct === 1)        { v = "Perfect score! 🎉";          vs = "You know this vocabulary inside out."; }
+  else if (pct >= 0.8)  { v = "Great job! 👏";              vs = "Almost perfect — just a couple to review."; }
+  else if (pct >= 0.6)  { v = "Good effort! 💪";            vs = "You've got the main words down. Keep going!"; }
+  else if (pct >= 0.4)  { v = "Keep practicing! 📖";        vs = "Re-read the passage and try again."; }
+  else                   { v = "Don't give up! 🔄";          vs = "Go back to the text and look at the highlighted words."; }
+  document.getElementById('verdict-text').textContent = v;
+  document.getElementById('verdict-sub').textContent = vs;
+
+  // Review
+  const list = document.getElementById('review-list');
+  list.innerHTML = results.map((r, i) => `
+    <div class="review-item ${r.correct ? 'correct' : 'wrong'}">
+      <div class="review-q">Question ${i + 1}</div>
+      <div class="review-a">${r.correct ? '✓ ' : '✗ '}"${r.given}"</div>
+      ${!r.correct ? `<div class="review-correct">Correct: ${r.right}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function stripHTML(s) {
+  return s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+</script>
+</body>
+</html>
